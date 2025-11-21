@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Trình Quản lý Đơn Hàng</title>
+    
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#ffffff">
+    <link rel="apple-touch-icon" href="icon-192.png">
+
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    
+    <style>
+        body { font-family: 'Inter', sans-serif; }
+        input[type=number]::-webkit-inner-spin-button,
+        input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+        input[type=number] { -moz-appearance: textfield; text-align: center; }
+        .btn-active:active { transform: scale(0.95); }
+    </style>
+</head>
+<body class="bg-gray-100 min-h-screen flex items-center justify-center p-2 md:p-4">
+
+    <div class="bg-white p-3 md:p-6 rounded-xl shadow-lg w-full max-w-lg mb-20">
+        
+        <!-- HEADER -->
+        <div class="flex justify-between items-center mb-6">
+            <h1 class="text-xl md:text-2xl font-bold text-gray-800 flex items-center gap-2">
+                🍔 Quản Lý Bán Hàng
+            </h1>
+            <button id="reset-btn" class="text-xs md:text-sm text-red-500 hover:text-red-700 underline font-medium">
+                Làm mới
+            </button>
+        </div>
+
+        <!-- INPUT -->
+        <div class="mb-6">
+            <div class="flex justify-between text-xs font-bold text-gray-500 mb-2 px-1 uppercase tracking-wider">
+                <span class="w-1/3">Mặt hàng</span>
+                <div class="flex justify-around w-2/3">
+                    <span>Nhận</span>
+                    <span>Trả</span>
+                </div>
+            </div>
+            <div id="item-list" class="space-y-3">
+                <!-- JS chèn input vào đây -->
+            </div>
+        </div>
+
+        <!-- BUTTONS -->
+        <div class="flex flex-col gap-3 my-6">
+            <button id="calculate-btn" class="btn-active w-full bg-gradient-to-r from-blue-600 to-blue-500 text-white font-bold py-3 px-4 rounded-lg shadow-lg hover:from-blue-700 hover:to-blue-600 transition duration-200 text-lg flex items-center justify-center gap-2">
+                <span>🚀</span> TÍNH TOÁN NGAY
+            </button>
+            
+            <div class="grid grid-cols-2 gap-3">
+                <button id="copy-nhan-btn" class="btn-active bg-green-50 text-green-700 font-bold py-3 px-4 rounded-lg border border-green-200 hover:bg-green-100 transition duration-200 text-sm flex items-center justify-center gap-1">
+                    📥 Copy Nhận
+                </button>
+                <button id="copy-tra-btn" class="btn-active bg-red-50 text-red-700 font-bold py-3 px-4 rounded-lg border border-red-200 hover:bg-red-100 transition duration-200 text-sm flex items-center justify-center gap-1">
+                    📤 Copy Trả
+                </button>
+            </div>
+        </div>
+
+        <hr class="my-6 border-gray-200">
+
+        <!-- RESULTS -->
+        <div id="results-wrapper" class="hidden animate-fade-in">
+            
+            <!-- Tổng tiền -->
+            <div class="bg-gray-900 text-white p-4 rounded-xl shadow-xl mb-6 relative overflow-hidden">
+                <div class="absolute top-0 right-0 -mt-2 -mr-2 w-16 h-16 bg-white opacity-10 rounded-full"></div>
+                <div class="flex justify-between items-center mb-2 relative z-10">
+                    <span class="text-gray-400 text-xs font-bold uppercase">Tổng doanh thu</span>
+                    <span id="total-revenue-large" class="text-3xl font-bold text-green-400">0 ₫</span>
+                </div>
+                <div class="border-t border-gray-700 pt-2 flex justify-between items-center relative z-10">
+                    <span class="text-gray-400 text-xs font-bold uppercase">Tổng bánh (cả vỏ dư)</span>
+                    <span id="total-burgers" class="text-xl font-bold text-yellow-400">0 cái</span>
+                </div>
+                
+                <!-- MỚI: Nút Lưu Lịch Sử nằm ngay trong thẻ kết quả -->
+                <button id="save-history-btn" class="mt-4 w-full bg-yellow-500 hover:bg-yellow-600 text-black font-bold py-2 px-4 rounded-lg text-sm transition flex items-center justify-center gap-2 relative z-10">
+                    💾 LƯU VÀO LỊCH SỬ
+                </button>
+            </div>
+
+            <h2 class="text-lg font-bold text-gray-800 mb-3">🏆 Chi tiết Bán hàng</h2>
+            <div id="result-container" class="mb-6">
+                <ul id="order-summary" class="space-y-2"></ul>
+            </div>
+
+            <h2 class="text-lg font-bold text-gray-800 mb-3 pt-4 border-t">📊 Số lượng (Nhận - Trả)</h2>
+            <div class="bg-gray-50 rounded-lg p-3 border border-gray-200 mb-6">
+                <ul id="net-sales-list" class="space-y-1 text-sm text-gray-600"></ul>
+            </div>
+        </div>
+
+        <!-- MỚI: KHU VỰC LỊCH SỬ -->
+        <div id="history-section" class="mt-8 pt-6 border-t-2 border-gray-200">
+            <div class="flex justify-between items-center mb-4">
+                <h2 class="text-lg font-bold text-gray-800 flex items-center gap-2">
+                    📜 Lịch sử đã lưu
+                </h2>
+                <button id="clear-history-btn" class="text-xs text-red-500 hover:text-red-700 underline hidden">
+                    Xóa tất cả
+                </button>
+            </div>
+            <ul id="history-list" class="space-y-3">
+                <!-- Danh sách lịch sử sẽ hiện ở đây -->
+            </ul>
+            <div id="history-empty" class="text-center text-gray-400 text-xs italic">Chưa có lịch sử nào.</div>
+        </div>
+        
+        <div id="empty-state" class="text-center text-gray-400 text-sm mt-10">
+            <p class="mb-2">👋 Xin chào!</p>
+            <p>Hãy nhập số liệu để bắt đầu.</p>
+        </div>
+    </div>
+
+    <!-- Toast -->
+    <div id="toast" class="fixed bottom-10 left-1/2 transform -translate-x-1/2 bg-gray-800 text-white px-6 py-3 rounded-full shadow-2xl text-sm hidden transition-all duration-300 z-50 font-medium">
+        Đã sao chép!
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            // Cấu hình dữ liệu
+            const items = ['Vỏ bánh', 'Bò', 'Tôm', 'Gà', 'Xúc xích', 'Trứng', 'Phô mai', 'Bơ', 'Tương cà', 'Tương ớt', 'Rau', 'Gas'];
+            
+            const recipes = [
+                { name: 'Burger Bò Trứng', price: 20000, ingredients: { 'Vỏ bánh': 1, 'Bò': 1, 'Trứng': 1 }, color: 'text-green-700', bgColor: 'bg-green-50' },
+                { name: 'Burger Bò', price: 18000, ingredients: { 'Vỏ bánh': 1, 'Bò': 1 }, color: 'text-indigo-700', bgColor: 'bg-indigo-50' },
+                { name: 'Burger Tôm', price: 20000, ingredients: { 'Vỏ bánh': 1, 'Tôm': 1 }, color: 'text-purple-700', bgColor: 'bg-purple-50' },
+                { name: 'Burger Gà', price: 20000, ingredients: { 'Vỏ bánh': 1, 'Gà': 1 }, color: 'text-orange-700', bgColor: 'bg-orange-50' },
+                { name: 'Burger Xúc Xích', price: 20000, ingredients: { 'Vỏ bánh': 1, 'Xúc xích': 1 }, color: 'text-red-700', bgColor: 'bg-red-50' },
+                { name: 'Burger Trứng', price: 10000, ingredients: { 'Vỏ bánh': 1, 'Trứng': 1 }, color: 'text-yellow-700', bgColor: 'bg-yellow-50' }
+            ];
+
+            const leftoverPrices = { 'Vỏ bánh': 8000, 'Bò': 10000, 'Tôm': 12000, 'Gà': 12000, 'Xúc xích': 12000, 'Trứng': 2000, 'Phô mai': 5000 };
+
+            // DOM Elements
+            const itemList = document.getElementById('item-list');
+            const summaryList = document.getElementById('order-summary');
+            const netSalesList = document.getElementById('net-sales-list');
+            const calculateBtn = document.getElementById('calculate-btn');
+            const copyNhanBtn = document.getElementById('copy-nhan-btn');
+            const copyTraBtn = document.getElementById('copy-tra-btn');
+            const resetBtn = document.getElementById('reset-btn');
+            const resultsWrapper = document.getElementById('results-wrapper');
+            const emptyState = document.getElementById('empty-state');
+            const totalRevenueLarge = document.getElementById('total-revenue-large');
+            const totalBurgersEl = document.getElementById('total-burgers');
+            const saveHistoryBtn = document.getElementById('save-history-btn'); // MỚI
+            const historyList = document.getElementById('history-list'); // MỚI
+            const historyEmpty = document.getElementById('history-empty'); // MỚI
+            const clearHistoryBtn = document.getElementById('clear-history-btn'); // MỚI
+            const toast = document.getElementById('toast');
+
+            const formatCurrency = (amount) => new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(amount);
+
+            // Biến toàn cục lưu kết quả tạm thời để lưu lịch sử
+            let currentResult = { revenue: 0, burgers: 0 };
+
+            // --- 1. TẠO GIAO DIỆN NHẬP LIỆU ---
+            items.forEach(item => {
+                const itemRow = document.createElement('div');
+                itemRow.className = 'flex justify-between items-center bg-white p-1 rounded-lg';
+                const itemName = document.createElement('label');
+                itemName.textContent = item;
+                itemName.className = 'text-sm text-gray-700 font-bold w-1/3';
+                
+                const controlsWrapper = document.createElement('div');
+                controlsWrapper.className = 'flex w-2/3 justify-around gap-1';
+                const id = item.replace(/\s+/g, '-');
+
+                const createControl = (type) => {
+                    const wrapper = document.createElement('div');
+                    wrapper.className = 'flex items-center bg-gray-50 rounded-lg border border-gray-200 overflow-hidden';
+                    const btnMinus = document.createElement('button');
+                    btnMinus.innerHTML = '−';
+                    btnMinus.className = 'w-6 h-9 flex items-center justify-center text-gray-500 hover:bg-gray-200 active:bg-gray-300 font-bold text-lg';
+                    const input = document.createElement('input');
+                    input.type = 'number';
+                    input.min = '0';
+                    input.id = `item-${type}-${id}`;
+                    input.className = `quantity-input w-10 h-9 bg-transparent text-center font-bold text-sm focus:outline-none ${type === 'tra' ? 'text-red-600' : 'text-blue-600'}`;
+                    input.placeholder = '0';
+                    const btnPlus = document.createElement('button');
+                    btnPlus.innerHTML = '+';
+                    btnPlus.className = 'w-6 h-9 flex items-center justify-center text-gray-500 hover:bg-gray-200 active:bg-gray-300 font-bold text-lg';
+
+                    btnMinus.onclick = () => { let val = parseInt(input.value) || 0; input.value = val > 0 ? val - 1 : ''; saveData(); };
+                    btnPlus.onclick = () => { let val = parseInt(input.value) || 0; input.value = val + 1; saveData(); };
+                    input.addEventListener('input', saveData);
+                    wrapper.appendChild(btnMinus); wrapper.appendChild(input); wrapper.appendChild(btnPlus);
+                    return wrapper;
+                };
+                controlsWrapper.appendChild(createControl('nhan'));
+                controlsWrapper.appendChild(createControl('tra'));
+                itemRow.appendChild(itemName); itemRow.appendChild(controlsWrapper); itemList.appendChild(itemRow);
+            });
+
+            // --- 2. LƯU & TẢI DỮ LIỆU NHẬP ---
+            function saveData() {
+                const data = {};
+                document.querySelectorAll('.quantity-input').forEach(input => { if (input.value) data[input.id] = input.value; });
+                localStorage.setItem('burgerApp_data_v10', JSON.stringify(data));
+            }
+            function loadData() {
+                const savedData = localStorage.getItem('burgerApp_data_v10');
+                if (savedData) {
+                    const data = JSON.parse(savedData);
+                    for (const [id, value] of Object.entries(data)) {
+                        const input = document.getElementById(id);
+                        if (input) input.value = value;
+                    }
+                }
+            }
+
+            resetBtn.addEventListener('click', () => {
+                if(confirm('Xóa hết dữ liệu nhập?')) {
+                    document.querySelectorAll('.quantity-input').forEach(input => input.value = '');
+                    localStorage.removeItem('burgerApp_data_v10');
+                    resultsWrapper.classList.add('hidden');
+                    emptyState.classList.remove('hidden');
+                }
+            });
+
+            // --- 3. QUẢN LÝ LỊCH SỬ (MỚI) ---
+            function getHistory() {
+                return JSON.parse(localStorage.getItem('burgerApp_history')) || [];
+            }
+
+            function saveToHistory() {
+                if (currentResult.revenue === 0 && currentResult.burgers === 0) {
+                    showToast("Không có dữ liệu để lưu!");
+                    return;
+                }
+                const history = getHistory();
+                const now = new Date();
+                const timestamp = `📅 ${now.getDate()}/${now.getMonth()+1}/${now.getFullYear()} - ${now.getHours()}:${String(now.getMinutes()).padStart(2,'0')}`;
+                
+                const newItem = {
+                    id: Date.now(), // Unique ID
+                    time: timestamp,
+                    revenue: currentResult.revenue,
+                    burgers: currentResult.burgers
+                };
+
+                history.unshift(newItem); // Thêm vào đầu danh sách
+                localStorage.setItem('burgerApp_history', JSON.stringify(history));
+                renderHistory();
+                showToast("Đã lưu lịch sử! ✅");
+            }
+
+            function deleteHistoryItem(id) {
+                if(!confirm("Xóa dòng lịch sử này?")) return;
+                let history = getHistory();
+                history = history.filter(item => item.id !== id);
+                localStorage.setItem('burgerApp_history', JSON.stringify(history));
+                renderHistory();
+            }
+
+            function clearAllHistory() {
+                if(!confirm("Xóa TOÀN BỘ lịch sử? Hành động này không thể hoàn tác.")) return;
+                localStorage.removeItem('burgerApp_history');
+                renderHistory();
+            }
+
+            function renderHistory() {
+                const history = getHistory();
+                historyList.innerHTML = '';
+                
+                if (history.length === 0) {
+                    historyEmpty.classList.remove('hidden');
+                    clearHistoryBtn.classList.add('hidden');
+                } else {
+                    historyEmpty.classList.add('hidden');
+                    clearHistoryBtn.classList.remove('hidden');
+                    
+                    history.forEach(item => {
+                        const li = document.createElement('li');
+                        li.className = 'bg-white p-3 rounded-lg border border-gray-200 shadow-sm flex justify-between items-center';
+                        li.innerHTML = `
+                            <div>
+                                <div class="text-xs text-gray-500 font-bold">${item.time}</div>
+                                <div class="flex gap-3 mt-1">
+                                    <span class="text-sm font-bold text-green-600">${formatCurrency(item.revenue)}</span>
+                                    <span class="text-sm font-bold text-yellow-600">🍔 ${item.burgers}</span>
+                                </div>
+                            </div>
+                            <button class="text-red-400 hover:text-red-600 p-2" onclick="window.deleteHistoryItem(${item.id})">
+                                🗑️
+                            </button>
+                        `;
+                        historyList.appendChild(li);
+                    });
+                }
+            }
+            
+            // Expose delete function to global scope for onclick
+            window.deleteHistoryItem = deleteHistoryItem;
+            saveHistoryBtn.addEventListener('click', saveToHistory);
+            clearHistoryBtn.addEventListener('click', clearAllHistory);
+
+            // --- 4. CÁC HÀM TIỆN ÍCH ---
+            function getTimestamp() {
+                const now = new Date();
+                return `📅 ${now.getDate()}/${now.getMonth()+1} lúc ${now.getHours()}:${String(now.getMinutes()).padStart(2,'0')}`;
+            }
+            function copyToClipboard(text) {
+                if (navigator.clipboard) navigator.clipboard.writeText(text).then(() => showToast("Đã sao chép!")).catch(() => fallbackCopy(text));
+                else fallbackCopy(text);
+            }
+            function fallbackCopy(text) {
+                const textarea = document.createElement('textarea'); textarea.value = text;
+                document.body.appendChild(textarea); textarea.select(); document.execCommand('copy'); document.body.removeChild(textarea);
+                showToast("Đã sao chép!");
+            }
+            function showToast(msg) {
+                toast.textContent = msg || "Đã sao chép!";
+                toast.classList.remove('hidden'); setTimeout(() => toast.classList.add('hidden'), 2000);
+            }
+
+            copyNhanBtn.addEventListener('click', () => {
+                let text = `${getTimestamp()}\n🟢 NHẬN HÀNG:\n`;
+                items.forEach(item => {
+                    const id = item.replace(/\s+/g, '-');
+                    const val = document.getElementById(`item-nhan-${id}`).value;
+                    if(val && val > 0) text += `${item}: ${val}\n`;
+                });
+                copyToClipboard(text);
+            });
+            copyTraBtn.addEventListener('click', () => {
+                let text = `${getTimestamp()}\n🔴 TRẢ HÀNG:\n`;
+                items.forEach(item => {
+                    const id = item.replace(/\s+/g, '-');
+                    const val = document.getElementById(`item-tra-${id}`).value;
+                    if(val && val > 0) text += `${item}: ${val}\n`;
+                });
+                copyToClipboard(text);
+            });
+
+            // --- 5. TÍNH TOÁN ---
+            function calculateAndDisplaySummary() {
+                summaryList.innerHTML = ''; 
+                netSalesList.innerHTML = '';
+                const quantities = {}; const netQuantities = {}; 
+                let hasInput = false;
+                let GRAND_TOTAL = 0; let TOTAL_BURGERS = 0;
+                
+                items.forEach(item => {
+                    const id = item.replace(/\s+/g, '-');
+                    const valNhan = parseInt(document.getElementById(`item-nhan-${id}`).value, 10) || 0;
+                    const valTra = parseInt(document.getElementById(`item-tra-${id}`).value, 10) || 0;
+                    if (valNhan > 0 || valTra > 0) hasInput = true;
+                    const net = Math.max(0, valNhan - valTra);
+                    quantities[item] = net; netQuantities[item] = net;  
+                });
+
+                if (!hasInput) {
+                    resultsWrapper.classList.add('hidden'); emptyState.classList.remove('hidden'); return;
+                }
+                resultsWrapper.classList.remove('hidden'); emptyState.classList.add('hidden');
+
+                const comboResults = {}; let hasItems = false;
+                recipes.forEach(recipe => {
+                    let maxCombos = Infinity;
+                    for (const ingredient in recipe.ingredients) {
+                        const required = recipe.ingredients[ingredient];
+                        
